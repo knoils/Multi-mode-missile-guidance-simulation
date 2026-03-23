@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多模式导弹导引仿真 (DeepSeek Integrated)</title>
+    <style>
+        body {
+            font-family: 'Share Tech Mono', 'Consolas', 'Microsoft YaHei', sans-serif; 
+            background-color: #1a1a1a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            color: #0f0; 
+            user-select: none;
+        }
+
+        h1 { display: none; }
+
+        .sim-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            overflow: hidden; /* 防止子元素溢出 */
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .hud-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; 
+            box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.5);
+        }
+
+        .hud-panel-left {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 20, 0, 0.6);
+            border: 1px solid #0f0;
+            padding: 15px;
+            border-radius: 4px;
+            pointer-events: auto;
+            backdrop-filter: blur(2px);
+            z-index: 10;
+            width: 260px;
+        }
+
+        /* 右侧火控面板容器 */
+        .hud-panel-right-container {
+            position: absolute;
+            top: 20px;
+            right: 0;
+            display: flex;
+            align-items: flex-start;
+            z-index: 10;
+            transition: transform 0.3s ease-in-out;
+        }
+
+        .hud-panel-right-container.hidden {
+            transform: translateX(260px); /* 隐藏面板 */
+        }
+
+        /* 折叠按钮 */
+        .toggle-btn {
+            background: rgba(0, 50, 0, 0.9);
+            border: 1px solid #0f0;
+            border-right: none;
+            color: #0f0;
+            padding: 10px 5px;
+            cursor: pointer;
+            border-radius: 4px 0 0 4px;
+            font-weight: bold;
+            pointer-events: auto;
+            margin-top: 10px;
+            width: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .toggle-btn:hover {
+            background: #0f0;
+            color: #000;
+        }
+
+        .hud-panel-right {
+            background: rgba(0, 20, 0, 0.8); /* 稍微加深背景以便阅读 */
+            border: 1px solid #0f0;
+            padding: 15px;
+            border-radius: 0 0 0 4px; /* 左下圆角 */
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px; 
+            width: 240px;
+            max-height: 90vh;
+            overflow-y: auto; 
+            margin-right: 20px; /* 距离右边缘一点距离 */
+            backdrop-filter: blur(5px);
+        }
+
+        .hud-text {
+            font-size: 14px;
+            line-height: 1.6;
+            text-shadow: 0 0 5px #0f0;
+        }
+
+        .hud-title {
+            font-size: 16px;
+            font-weight: bold;
+            border-bottom: 1px solid #0f0;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .control-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        label { font-size: 12px; color: #0f0; white-space: nowrap; }
+
+        input[type="number"], select, input[type="text"], input[type="password"] {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #0f0;
+            color: #0f0;
+            padding: 4px;
+            width: 70px;
+            font-family: inherit;
+            font-size: 12px;
+        }
+        
+        select { width: 110px; }
+        
+        /* DeepSeek Key Input 特殊样式 */
+        .full-width-input {
+            width: 100% !important;
+            box-sizing: border-box;
+            margin-top: 5px;
+            border-color: #4a90e2 !important;
+            color: #fff !important;
+        }
+        
+        input[type="range"] {
+            width: 100px;
+            accent-color: #0f0;
+        }
+
+        input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: #0f0;
+            cursor: pointer;
+        }
+
+        button {
+            background: rgba(0, 50, 0, 0.8);
+            border: 1px solid #0f0;
+            color: #0f0;
+            padding: 8px 15px;
+            cursor: pointer;
+            font-family: inherit;
+            text-transform: uppercase;
+            font-weight: bold;
+            transition: all 0.2s;
+            flex: 1;
+        }
+
+        button:hover {
+            background: #0f0;
+            color: #000;
+            box-shadow: 0 0 10px #0f0;
+        }
+
+        button:disabled {
+            border-color: #555;
+            color: #555;
+            background: rgba(0,0,0,0.5);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .btn-warning {
+            background: rgba(100, 80, 0, 0.8);
+            border-color: #fc0;
+            color: #fc0;
+        }
+        .btn-warning:hover {
+            background: #fc0;
+            color: #000;
+            box-shadow: 0 0 10px #fc0;
+        }
+
+        /* AI 按钮通用样式 */
+        .btn-ai {
+            background: linear-gradient(135deg, #2a5298 0%, #1e3c72 100%);
+            border: 1px solid #4a90e2;
+            color: #fff;
+            text-shadow: 0 0 5px rgba(0, 191, 255, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 5px;
+        }
+        .btn-ai:hover {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            box-shadow: 0 0 10px #4a90e2;
+        }
+        .btn-ai-small {
+            padding: 5px 10px;
+            font-size: 11px;
+            margin-top: 5px;
+        }
+
+        /* 视角切换按钮组 */
+        .view-toggle {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+        .view-btn {
+            font-size: 10px;
+            padding: 4px;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid #050;
+            color: #080;
+        }
+        .view-btn.active {
+            background: rgba(0,50,0,0.8);
+            border-color: #0f0;
+            color: #0f0;
+            box-shadow: 0 0 5px #0f0;
+        }
+
+        .target-box {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 2px solid #f00;
+            display: none;
+            transition: all 0.1s;
+        }
+        .target-box::after {
+            content: "锁定"; 
+            position: absolute;
+            top: -18px; 
+            left: 50%;
+            transform: translateX(-50%);
+            color: #f00;
+            font-size: 12px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        /* 目标指示箭头 (当目标在屏幕外时) */
+        .target-indicator {
+            position: absolute;
+            width: 0; 
+            height: 0; 
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-bottom: 20px solid #f00; /* 加大箭头 */
+            display: none;
+            z-index: 5;
+            filter: drop-shadow(0 0 5px #f00);
+        }
+        .target-indicator span {
+            position: absolute;
+            top: 20px;
+            left: -30px;
+            width: 60px;
+            text-align: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: #f00;
+            text-shadow: 0 0 3px black;
+        }
+
+        .mission-result {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            padding: 30px 40px;
+            border-radius: 10px;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            display: none; 
+            max-width: 400px;
+        }
+
+        .mission-result.active {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            display: block;
+            pointer-events: auto;
+        }
+
+        .mission-result h2 {
+            font-size: 32px;
+            margin: 0 0 10px 0;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .mission-result p {
+            font-size: 18px;
+            margin: 0;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        /* AI 分析结果框 */
+        .analysis-box {
+            margin-top: 15px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #fff;
+            text-align: left;
+            max-height: 200px;
+            overflow-y: auto;
+            line-height: 1.5;
+            display: none;
+            white-space: pre-wrap;
+        }
+        
+        .advisor-box {
+            margin-top: 5px;
+            margin-bottom: 10px;
+            background: rgba(30, 60, 114, 0.3);
+            border-left: 2px solid #4a90e2;
+            padding: 8px;
+            font-size: 11px;
+            color: #bde0ff;
+            display: none;
+            line-height: 1.4;
+        }
+
+        .result-success {
+            border: 4px solid #0f0;
+            background: rgba(0, 50, 0, 0.9);
+            color: #0f0;
+            box-shadow: 0 0 50px rgba(0, 255, 0, 0.5);
+        }
+        .result-success h2 { text-shadow: 0 0 20px #0f0; }
+
+        .result-fail {
+            border: 4px solid #f00;
+            background: rgba(50, 0, 0, 0.9);
+            color: #f00;
+            box-shadow: 0 0 50px rgba(255, 0, 0, 0.5);
+        }
+        .result-fail h2 { text-shadow: 0 0 20px #f00; }
+
+        .separator {
+            border-top: 1px dashed #0f0;
+            margin: 5px 0;
+            opacity: 0.3;
+        }
+
+        .editing-tip {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 0, 0.2);
+            border: 1px solid #ff0;
+            color: #ff0;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: none;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="sim-container">
+        <canvas id="simCanvas"></canvas>
+        
+        <div id="editingTip" class="editing-tip">点击屏幕设定路径点 (0/5)</div>
+
+        <!-- 屏幕外目标指示器 -->
+        <div id="targetIndicator" class="target-indicator">
+            <span id="targetDistText">5km</span>
+        </div>
+
+        <!-- HUD 视觉层 -->
+        <div class="hud-overlay">
+            <!-- 中心十字准星 (代表导弹位置) -->
+            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 40px; height: 1px; background: rgba(0, 255, 0, 0.5);"></div>
+            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 1px; height: 40px; background: rgba(0, 255, 0, 0.5);"></div>
+            <div id="lockBox" class="target-box"></div>
+        </div>
+
+        <!-- 结果反馈与 AI 分析 -->
+        <div id="missionResult" class="mission-result">
+            <h2 id="resultTitle">MISSION SUCCESS</h2>
+            <p id="resultDesc">目标已摧毁</p>
+            
+            <!-- AI 战术分析按钮 -->
+            <button id="btnAnalyze" class="btn-ai" onclick="generateTacticalAnalysis()">✨ 生成战术复盘</button>
+            <div id="analysisResult" class="analysis-box"></div>
+        </div>
+
+        <div class="hud-panel-left">
+            <div class="hud-title">系统状态 (SYSTEM)</div>
+            
+            <div class="view-toggle">
+                <button class="view-btn active" id="viewMissile" onclick="setCameraMode('missile')">导弹视角</button>
+                <button class="view-btn" id="viewGlobal" onclick="setCameraMode('global')">全局视角</button>
+            </div>
+
+            <div class="hud-text" id="statusText">
+                雷达: 开启<br>
+                制导: 等待选择<br>
+                高度: 3000 米<br>
+                状态: 等待发射...
+            </div>
+            <div class="hud-text" style="margin-top:10px; font-size:12px; color:#aaa; border-top:1px dashed #555; padding-top:5px;">
+                <div id="guidanceDesc">选择导引律以查看说明</div>
+            </div>
+        </div>
+
+        <!-- 右侧可折叠面板容器 -->
+        <div class="hud-panel-right-container" id="rightPanelContainer">
+            <div class="toggle-btn" onclick="toggleRightPanel()" title="折叠/展开火控面板">▶</div>
+            
+            <div class="hud-panel-right">
+                <div class="hud-title">火控系统 (FIRE CONTROL)</div>
+                
+                <!-- AI 战术顾问 -->
+                <button id="btnAdvise" class="btn-ai btn-ai-small" onclick="generateStrategyAdvice()">✨ 获取战术建议</button>
+                <div id="advisorResult" class="advisor-box"></div>
+
+                <div class="control-group">
+                    <label>导引模式</label>
+                    <select id="guidanceMethod" onchange="resetSimulation()">
+                        <option value="pure_pursuit">追踪法 (Pure Pursuit)</option>
+                        <option value="parallel">平行接近法 (Parallel)</option>
+                        <option value="proportional">比例导引法 (Proportional)</option>
+                        <option value="three_point">三点法 (Three-Point)</option>
+                        <option value="lead_angle">前置量法 (Lead Angle)</option>
+                    </select>
+                </div>
+
+                <div class="control-group" id="navConstantGroup" style="display:none;">
+                    <label>导引系数 (N)</label>
+                    <input type="number" id="navConstant" value="4.0" step="0.5" min="1" max="10">
+                </div>
+
+                <div class="separator"></div>
+
+                <!-- AI 设置区域 -->
+                <div class="control-group">
+                    <label style="color:#4a90e2; font-weight:bold;">智能支持 (AI)</label>
+                    <select id="aiProvider" onchange="updateAIInput()" style="border-color:#4a90e2;">
+                        <option value="deepseek" selected>DeepSeek V3 (默认)</option>
+                        <option value="gemini">Gemini 2.5</option>
+                    </select>
+                </div>
+                <!-- DeepSeek API Key 输入框已移除，在代码中配置 -->
+
+                <div class="separator"></div>
+
+                <div class="control-group">
+                    <label>目标机动</label>
+                    <select id="targetManeuver" onchange="handleManeuverChange()">
+                        <option value="straight">直线飞行</option>
+                        <option value="sine">正弦机动</option>
+                        <option value="circle">圆形盘旋</option>
+                        <option value="custom">自定义路径 (点击5点)</option>
+                    </select>
+                </div>
+                
+                <div class="control-group" id="customPathControls" style="display:none;">
+                    <button class="btn-warning" onclick="clearCustomPath()">重绘路径</button>
+                </div>
+
+                <div class="separator"></div>
+
+                <div class="control-group">
+                    <label>导弹速度 (m/s)</label>
+                    <input type="number" id="vMissile" value="450" min="10">
+                </div>
+                <div class="control-group">
+                    <label>最大过载 (G)</label>
+                    <input type="number" id="maxG" value="20" min="1" max="50">
+                </div>
+                <div class="control-group">
+                    <label for="unlimitedFuel" style="cursor:pointer;">无限燃油</label>
+                    <input type="checkbox" id="unlimitedFuel" onchange="resetSimulation()">
+                </div>
+
+                <div class="control-group">
+                    <label>目标速度 (m/s)</label>
+                    <input type="number" id="vTarget" value="250" min="0">
+                </div>
+
+                <div class="control-group" id="initPosGroup">
+                    <label>初始水平 (m)</label>
+                    <input type="number" id="initX" value="1500" step="100">
+                </div>
+                <div class="control-group" id="initPosGroupY">
+                    <label>初始垂直 (m)</label>
+                    <input type="number" id="initY" value="1500" step="100">
+                </div>
+                
+                <!-- 新增：目标航向控制 (默认显示，在Custom模式隐藏) -->
+                <div class="control-group" id="targetHeadingGroup">
+                    <label>目标航向 (°)</label>
+                    <input type="number" id="targetHeading" value="180" min="0" max="360" onchange="resetSimulation()">
+                </div>
+
+                <div class="separator"></div>
+
+                <div class="control-group">
+                    <label>仿真速度</label>
+                    <input type="range" id="timeScale" min="0.1" max="3.0" step="0.1" value="1.0" oninput="updateTimeScaleLabel()">
+                    <span id="timeScaleLabel" style="font-size:10px; width:25px;">1.0x</span>
+                </div>
+
+                <div style="display: flex; gap: 10px; margin-top: 10px;">
+                    <button id="btnStart" onclick="startSimulation()">发射</button>
+                    <button id="btnReset" onclick="resetSimulation()">重置</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusText = document.getElementById('statusText');
+        const lockBox = document.getElementById('lockBox');
+        const targetIndicator = document.getElementById('targetIndicator');
+        const targetDistText = document.getElementById('targetDistText');
+        const missionResult = document.getElementById('missionResult');
+        const resultTitle = document.getElementById('resultTitle');
+        const resultDesc = document.getElementById('resultDesc');
+        const guidanceDesc = document.getElementById('guidanceDesc');
+        const guidanceSelect = document.getElementById('guidanceMethod');
+        const navConstantGroup = document.getElementById('navConstantGroup');
+        const maneuverSelect = document.getElementById('targetManeuver');
+        const editingTip = document.getElementById('editingTip');
+        const customPathControls = document.getElementById('customPathControls');
+        const initPosGroup = document.getElementById('initPosGroup');
+        const initPosGroupY = document.getElementById('initPosGroupY');
+        const targetHeadingGroup = document.getElementById('targetHeadingGroup'); // 新增
+        const rightPanelContainer = document.getElementById('rightPanelContainer');
+        const analysisBox = document.getElementById('analysisResult');
+        const btnAnalyze = document.getElementById('btnAnalyze');
+        const advisorBox = document.getElementById('advisorResult');
+        const btnAdvise = document.getElementById('btnAdvise');
+        const aiProviderSelect = document.getElementById('aiProvider');
+        // 已移除 deepSeekKey DOM 元素引用
+
+        // Gemini API Config (预留为空，如环境支持会自动注入)
+        const apiKey = ""; 
+        // DeepSeek API Config (直接在代码中配置)
+        const deepSeekApiKey = "sk-a8c35c361bf44a09aded20fcb2235699";
+
+        const guidanceDescriptions = {
+            'pure_pursuit': '【追踪法】导弹速度矢量始终对准目标。弹道弯曲，需较大过载，容易被甩脱。',
+            'parallel': '【平行接近法】保持视线角在空间中不变。弹道最平直（碰撞航向），拦截时间最短。',
+            'proportional': '【比例导引法】角速度成比例(N)。N值越大响应越快，但也越容易震荡。适合攻击机动目标。',
+            'three_point': '【三点法】导弹始终位于发射站与目标连线上。早期指令制导使用，末端过载极大。',
+            'lead_angle': '【前置量法】指向目标未来位置。比追踪法平直，但目标机动时预测会失效。'
+        };
+
+        let state = {
+            running: false,
+            finished: false,
+            isSuccess: false,
+            time: 0,
+            dt: 0.02, 
+            timeScale: 1.0,
+            maxTime: 30.0, 
+            unlimitedFuel: false,
+            method: 'pure_pursuit',
+            maneuver: 'straight',
+            
+            // 相机模式
+            cameraMode: 'missile', 
+
+            N: 4.0, 
+            maxG: 20.0, 
+            currentG: 0.0, 
+            maxObservedG: 0.0, 
+
+            missile: { x: 0, y: 0, v: 450, angle: 0, path: [] },
+            target: { x: 1500, y: 1500, v: 250, angle: Math.PI, path: [], distTraveled: 0 }, 
+            launcher: { x: 0, y: 0 }, 
+            
+            distance: 0,
+            particles: [],
+            
+            customPoints: [], 
+            customLut: [],    
+            isEditingPath: false
+        };
+
+        let view = {
+            scale: 0.4,
+            offsetX: 0,
+            offsetY: 0,
+            cloudOffset: 0
+        };
+
+        let animationId;
+
+        // --- AI Logic ---
+        
+        function updateAIInput() {
+            // 输入框已移除，无需操作 DOM
+        }
+
+        async function getAIResponse(prompt) {
+            const provider = aiProviderSelect.value;
+            
+            if (provider === 'deepseek') {
+                return await callDeepSeek(prompt);
+            } else {
+                return await callGemini(prompt);
+            }
+        }
+
+        async function callDeepSeek(prompt) {
+            const userKey = deepSeekApiKey;
+            if (!userKey) {
+                return "错误：未配置 DeepSeek API Key。";
+            }
+
+            try {
+                const response = await fetch('https://api.deepseek.com/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${userKey}`
+                    },
+                    body: JSON.stringify({
+                        model: "deepseek-chat",
+                        messages: [
+                            {"role": "system", "content": "你是一个导弹制导与飞行动力学专家。请用简洁、专业的中文回答。"},
+                            {"role": "user", "content": prompt}
+                        ],
+                        stream: false
+                    })
+                });
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.error?.message || "请求失败");
+                }
+
+                const data = await response.json();
+                return data.choices[0].message.content;
+
+            } catch (error) {
+                console.error(error);
+                return `DeepSeek 调用失败: ${error.message}`;
+            }
+        }
+
+        async function callGemini(prompt) {
+            if (!apiKey && window.location.hostname !== 'localhost') {
+                // In production without key
+            }
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }]
+                    })
+                });
+                if (!response.ok) throw new Error("API Request Failed");
+                const data = await response.json();
+                return data.candidates[0].content.parts[0].text;
+            } catch (error) {
+                console.error(error);
+                return "错误：无法连接到战术分析服务器。";
+            }
+        }
+
+        // 1. 战术分析 (Post-Mission)
+        async function generateTacticalAnalysis() {
+            btnAnalyze.disabled = true;
+            btnAnalyze.innerText = "分析数据中...";
+            analysisBox.style.display = 'block';
+            analysisBox.innerText = `正在连接 ${aiProviderSelect.options[aiProviderSelect.selectedIndex].text}...`;
+
+            const prompt = `请根据以下仿真结果生成一份简短的战术复盘（100字以内）。
+            [数据]
+            - 结果: ${state.isSuccess ? "击毁" : "脱靶"}
+            - 导引律: ${guidanceDescriptions[state.method].split('】')[0].replace('【','')}
+            - 目标机动: ${maneuverSelect.options[maneuverSelect.selectedIndex].text}
+            - 耗时: ${state.time.toFixed(1)}s
+            - 峰值过载: ${state.maxObservedG.toFixed(1)}G (限制: ${state.maxG}G)
+            [要求]
+            分析成败的关键物理原因，并给出改进建议。`;
+
+            const result = await getAIResponse(prompt);
+            typeWriterEffect(result, analysisBox);
+            btnAnalyze.innerText = "✨ 重新分析";
+            btnAnalyze.disabled = false;
+        }
+
+        // 2. 战术顾问 (Pre-Mission)
+        async function generateStrategyAdvice() {
+            btnAdvise.disabled = true;
+            btnAdvise.innerText = "计算中...";
+            advisorBox.style.display = 'block';
+            advisorBox.innerText = `正在连接 ${aiProviderSelect.options[aiProviderSelect.selectedIndex].text}...`;
+
+            const vM = document.getElementById('vMissile').value;
+            const vT = document.getElementById('vTarget').value;
+            const dist = Math.hypot(state.target.x - state.missile.x, state.target.y - state.missile.y).toFixed(0);
+            
+            const prompt = `用户准备进行导弹拦截仿真。
+            [参数]
+            - 导弹速度: ${vM} m/s
+            - 目标速度: ${vT} m/s
+            - 距离: ${dist} m
+            - 导引律: ${guidanceDescriptions[state.method].split('】')[0].replace('【','')}
+            - 目标机动: ${maneuverSelect.options[maneuverSelect.selectedIndex].text}
+            
+            [要求]
+            用一句话（50字以内）预测难点或建议最佳设置。`;
+
+            const result = await getAIResponse(prompt);
+            advisorBox.innerText = result;
+            btnAdvise.innerText = "✨ 获取战术建议";
+            btnAdvise.disabled = false;
+        }
+
+        function typeWriterEffect(text, element) {
+            element.innerText = "";
+            let i = 0;
+            const speed = 15; 
+            function type() {
+                if (i < text.length) {
+                    element.innerText += text.charAt(i);
+                    i++;
+                    setTimeout(type, speed);
+                }
+            }
+            type();
+        }
+
+        // --- UI Logic ---
+
+        function toggleRightPanel() {
+            rightPanelContainer.classList.toggle('hidden');
+            const btn = rightPanelContainer.querySelector('.toggle-btn');
+            btn.innerText = rightPanelContainer.classList.contains('hidden') ? '◀' : '▶';
+        }
+
+        function setCameraMode(mode) {
+            state.cameraMode = mode;
+            document.getElementById('viewMissile').className = mode === 'missile' ? 'view-btn active' : 'view-btn';
+            document.getElementById('viewGlobal').className = mode === 'global' ? 'view-btn active' : 'view-btn';
+        }
+
+        // --- Standard Event Listeners ---
+
+        canvas.addEventListener('mousedown', function(e) {
+            if (state.maneuver === 'custom' && state.isEditingPath && !state.running) {
+                const rect = canvas.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const clickY = e.clientY - rect.top;
+                const phys = toPhysics(clickX, clickY);
+                
+                state.customPoints.push(phys);
+                updateEditingStatus();
+                
+                if (state.customPoints.length >= 5) {
+                    finishPathEditing();
+                }
+            }
+        });
+
+        function handleManeuverChange() {
+            resetSimulation();
+        }
+
+        function clearCustomPath() {
+            state.customPoints = [];
+            state.customLut = [];
+            state.isEditingPath = true;
+            state.running = false;
+            state.finished = false;
+            missionResult.className = 'mission-result';
+            updateControlVisibility();
+            updateEditingStatus();
+        }
+
+        function updateControlVisibility() {
+            const method = guidanceSelect.value;
+            navConstantGroup.style.display = (method === 'proportional') ? 'flex' : 'none';
+            
+            const maneuver = maneuverSelect.value;
+            if (maneuver === 'custom') {
+                initPosGroup.style.display = 'none';
+                initPosGroupY.style.display = 'none';
+                targetHeadingGroup.style.display = 'none'; // 隐藏航向输入
+                customPathControls.style.display = 'flex';
+                editingTip.style.display = 'block';
+            } else {
+                initPosGroup.style.display = 'flex';
+                initPosGroupY.style.display = 'flex';
+                targetHeadingGroup.style.display = 'flex'; // 显示航向输入
+                customPathControls.style.display = 'none';
+                editingTip.style.display = 'none';
+            }
+        }
+
+        function updateEditingStatus() {
+            if (state.maneuver === 'custom') {
+                const count = state.customPoints.length;
+                if (count < 5) {
+                    editingTip.innerText = `请点击屏幕设定路径点 (${count}/5)`;
+                    editingTip.style.borderColor = '#ff0';
+                    editingTip.style.color = '#ff0';
+                    document.getElementById('btnStart').disabled = true;
+                    document.getElementById('btnStart').innerText = "需设路径";
+                } else {
+                    editingTip.innerText = "路径已设定，准备发射";
+                    editingTip.style.borderColor = '#0f0';
+                    editingTip.style.color = '#0f0';
+                    document.getElementById('btnStart').disabled = false;
+                    document.getElementById('btnStart').innerText = "发射";
+                }
+            }
+        }
+
+        function finishPathEditing() {
+            state.isEditingPath = false;
+            generateSplineLut();
+            if (state.customPoints.length > 0) {
+                const start = state.customPoints[0];
+                state.target.x = start.x;
+                state.target.y = start.y;
+                if (state.customLut.length > 1) {
+                    const p0 = state.customLut[0];
+                    const p1 = state.customLut[1];
+                    state.target.angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+                }
+            }
+            updateEditingStatus();
+        }
+
+        function generateSplineLut() {
+            if (state.customPoints.length < 2) return;
+            state.customLut = [];
+            const points = state.customPoints;
+            const controlPoints = [points[0], ...points, points[points.length-1]];
+            const segments = controlPoints.length - 3;
+            const stepsPerSegment = 20; 
+            
+            for (let i = 0; i < segments; i++) {
+                const p0 = controlPoints[i];
+                const p1 = controlPoints[i+1];
+                const p2 = controlPoints[i+2];
+                const p3 = controlPoints[i+3];
+                
+                for (let t = 0; t < 1; t += 1/stepsPerSegment) {
+                    const t2 = t * t;
+                    const t3 = t2 * t;
+                    const f0 = -0.5 * t3 + t2 - 0.5 * t;
+                    const f1 =  1.5 * t3 - 2.5 * t2 + 1.0;
+                    const f2 = -1.5 * t3 + 2.0 * t2 + 0.5 * t;
+                    const f3 =  0.5 * t3 - 0.5 * t2;
+                    const x = p0.x * f0 + p1.x * f1 + p2.x * f2 + p3.x * f3;
+                    const y = p0.y * f0 + p1.y * f1 + p2.y * f2 + p3.y * f3;
+                    state.customLut.push({x, y});
+                }
+            }
+            state.customLut.push(points[points.length-1]);
+            let totalDist = 0;
+            state.customLut[0].dist = 0;
+            for(let i=1; i<state.customLut.length; i++) {
+                const dx = state.customLut[i].x - state.customLut[i-1].x;
+                const dy = state.customLut[i].y - state.customLut[i-1].y;
+                totalDist += Math.hypot(dx, dy);
+                state.customLut[i].dist = totalDist;
+            }
+        }
+
+        function updateTimeScaleLabel() {
+            state.timeScale = parseFloat(document.getElementById('timeScale').value);
+            document.getElementById('timeScaleLabel').innerText = state.timeScale.toFixed(1) + "x";
+        }
+
+        function updateGuidanceDesc() {
+            const method = guidanceSelect.value;
+            guidanceDesc.innerText = guidanceDescriptions[method];
+        }
+
+        function resizeCanvas() {
+            // FIX: 使用容器的实际尺寸，而非窗口尺寸
+            const container = document.querySelector('.sim-container');
+            if (container) {
+                canvas.width = container.clientWidth;
+                canvas.height = container.clientHeight;
+            } else {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            
+            if(!state.running && state.maneuver !== 'custom') resetSimulation();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function toScreen(x, y) {
+            return {
+                x: view.offsetX + x * view.scale,
+                y: canvas.height - (view.offsetY + y * view.scale)
+            };
+        }
+        
+        function toPhysics(screenX, screenY) {
+            return {
+                x: (screenX - view.offsetX) / view.scale,
+                y: (canvas.height - screenY - view.offsetY) / view.scale
+            };
+        }
+
+        // --- Core Physics ---
+
+        function updatePhysics() {
+            if (state.finished) {
+                updateParticles(state.dt * state.timeScale);
+                return;
+            }
+
+            const physicsDt = state.dt * state.timeScale;
+            const dx = state.target.x - state.missile.x;
+            const dy = state.target.y - state.missile.y;
+            const dist = Math.hypot(dx, dy);
+            const losAngle = Math.atan2(dy, dx); 
+            state.distance = dist;
+
+            if (dist < 10.0) { 
+                finishMission(true, "任务成功", "目标已摧毁");
+                triggerExplosion(state.target.x, state.target.y);
+                state.missile.path.push({x: state.missile.x, y: state.missile.y});
+                state.target.path.push({x: state.target.x, y: state.target.y});
+                return;
+            }
+            if (!state.unlimitedFuel && state.time > state.maxTime) {
+                finishMission(false, "任务失败", "燃料耗尽");
+                return;
+            }
+            if (dist > 10000) { 
+                finishMission(false, "任务失败", "目标逃逸");
+                return;
+            }
+
+            let desiredAngle = state.missile.angle; 
+
+            switch (state.method) {
+                case 'pure_pursuit':
+                    desiredAngle = losAngle;
+                    break;
+                case 'parallel':
+                    const vt_perp = state.target.v * Math.sin(state.target.angle - losAngle);
+                    const sin_lead = vt_perp / state.missile.v;
+                    if (Math.abs(sin_lead) <= 1) {
+                        desiredAngle = losAngle + Math.asin(sin_lead);
+                    } else {
+                        desiredAngle = losAngle + (sin_lead > 0 ? 1 : -1) * Math.PI / 2;
+                    }
+                    break;
+                case 'proportional':
+                    const vx_rel = state.target.v * Math.cos(state.target.angle) - state.missile.v * Math.cos(state.missile.angle);
+                    const vy_rel = state.target.v * Math.sin(state.target.angle) - state.missile.v * Math.sin(state.missile.angle);
+                    const cross_prod = dx * vy_rel - dy * vx_rel;
+                    const q_dot = cross_prod / (dist * dist);
+                    const angle_rate = state.N * q_dot;
+                    desiredAngle = state.missile.angle + angle_rate * physicsDt;
+                    break;
+                case 'three_point':
+                    const beamAngle = Math.atan2(state.target.y - state.launcher.y, state.target.x - state.launcher.x);
+                    const r_target = Math.hypot(state.target.x - state.launcher.x, state.target.y - state.launcher.y);
+                    const vt_perp_beam = state.target.v * Math.sin(state.target.angle - beamAngle);
+                    const beam_dot = vt_perp_beam / r_target;
+                    const r_missile = Math.hypot(state.missile.x - state.launcher.x, state.missile.y - state.launcher.y);
+                    const v_trans_req = r_missile * beam_dot; 
+                    if (Math.abs(v_trans_req) < state.missile.v) {
+                        const v_radial = Math.sqrt(state.missile.v * state.missile.v - v_trans_req * v_trans_req);
+                        const prevAngle = state.missile.angle;
+                        const new_r = r_missile + v_radial * physicsDt;
+                        state.missile.x = state.launcher.x + new_r * Math.cos(beamAngle);
+                        state.missile.y = state.launcher.y + new_r * Math.sin(beamAngle);
+                        state.missile.angle = beamAngle; 
+                        let da = state.missile.angle - prevAngle;
+                        while (da > Math.PI) da -= 2*Math.PI;
+                        while (da < -Math.PI) da += 2*Math.PI;
+                        const turnRate = da / physicsDt;
+                        const acc = state.missile.v * turnRate;
+                        state.currentG = Math.abs(acc / 9.8);
+                        state.maxObservedG = Math.max(state.maxObservedG, state.currentG);
+                        updateTargetAndParticles(physicsDt);
+                        return; 
+                    } else {
+                        finishMission(false, "任务失败", "跟丢波束");
+                        return;
+                    }
+                case 'lead_angle':
+                    const t_go = dist / state.missile.v;
+                    const pred_x = state.target.x + state.target.v * Math.cos(state.target.angle) * t_go;
+                    const pred_y = state.target.y + state.target.v * Math.sin(state.target.angle) * t_go;
+                    desiredAngle = Math.atan2(pred_y - state.missile.y, pred_x - state.missile.x);
+                    break;
+            }
+
+            let deltaAngle = desiredAngle - state.missile.angle;
+            while (deltaAngle > Math.PI) deltaAngle -= 2 * Math.PI;
+            while (deltaAngle < -Math.PI) deltaAngle += 2 * Math.PI;
+
+            const requiredTurnRate = deltaAngle / physicsDt;
+            const requiredAcc = state.missile.v * requiredTurnRate;
+            const maxAcc = state.maxG * 9.8; 
+            let actualAcc = requiredAcc;
+            
+            if (Math.abs(actualAcc) > maxAcc) {
+                actualAcc = (actualAcc > 0 ? 1 : -1) * maxAcc;
+            }
+
+            state.currentG = Math.abs(actualAcc / 9.8);
+            state.maxObservedG = Math.max(state.maxObservedG, state.currentG); 
+
+            const actualTurnRate = actualAcc / state.missile.v;
+
+            state.missile.angle += actualTurnRate * physicsDt;
+            state.missile.x += state.missile.v * Math.cos(state.missile.angle) * physicsDt;
+            state.missile.y += state.missile.v * Math.sin(state.missile.angle) * physicsDt;
+
+            updateTargetAndParticles(physicsDt);
+        }
+
+        function updateTargetAndParticles(dt) {
+            switch (state.maneuver) {
+                case 'straight':
+                    state.target.x += state.target.v * Math.cos(state.target.angle) * dt;
+                    state.target.y += state.target.v * Math.sin(state.target.angle) * dt;
+                    break;
+                case 'sine':
+                    state.target.angle += 0.5 * Math.cos(state.time * 1.5) * dt; 
+                    state.target.x += state.target.v * Math.cos(state.target.angle) * dt;
+                    state.target.y += state.target.v * Math.sin(state.target.angle) * dt;
+                    break;
+                case 'circle':
+                    state.target.angle += 0.2 * dt;
+                    state.target.x += state.target.v * Math.cos(state.target.angle) * dt;
+                    state.target.y += state.target.v * Math.sin(state.target.angle) * dt;
+                    break;
+                case 'custom':
+                    if (state.customLut.length > 1) {
+                        state.target.distTraveled += state.target.v * dt;
+                        const totalLen = state.customLut[state.customLut.length-1].dist;
+                        let currentDist = state.target.distTraveled;
+                        if (currentDist >= totalLen) {
+                            state.maneuver = 'random'; 
+                            state.target.angle += (Math.random() - 0.5) * 0.5; 
+                            state.target.x += state.target.v * Math.cos(state.target.angle) * dt;
+                            state.target.y += state.target.v * Math.sin(state.target.angle) * dt;
+                        } else {
+                            let i = 0;
+                            while(i < state.customLut.length - 1 && state.customLut[i+1].dist < currentDist) {
+                                i++;
+                            }
+                            const p1 = state.customLut[i];
+                            const p2 = state.customLut[i+1];
+                            const ratio = (currentDist - p1.dist) / (p2.dist - p1.dist);
+                            state.target.x = p1.x + (p2.x - p1.x) * ratio;
+                            state.target.y = p1.y + (p2.y - p1.y) * ratio;
+                            state.target.angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+                        }
+                    }
+                    break;
+                case 'random':
+                    const maxTurn = 2.0; 
+                    state.target.angle += (Math.random() - 0.5) * maxTurn * dt;
+                    state.target.x += state.target.v * Math.cos(state.target.angle) * dt;
+                    state.target.y += state.target.v * Math.sin(state.target.angle) * dt;
+                    break;
+            }
+
+            if (state.time % 0.1 < dt) {
+                state.missile.path.push({x: state.missile.x, y: state.missile.y});
+                state.target.path.push({x: state.target.x, y: state.target.y});
+            }
+
+            addSmokeParticle();
+            updateParticles(dt); 
+            state.time += dt;
+            view.cloudOffset += 5 * dt;
+            updateCamera();
+            updateStatus();
+        }
+
+        function updateParticles(dt) {
+            state.particles.forEach(p => p.update(dt));
+            state.particles = state.particles.filter(p => p.life > 0);
+        }
+
+        function addSmokeParticle() {
+            const tailDist = 8; 
+            const tailX = state.missile.x - Math.cos(state.missile.angle) * tailDist;
+            const tailY = state.missile.y - Math.sin(state.missile.angle) * tailDist;
+            for(let i=0; i<2; i++) {
+                state.particles.push(new Particle(tailX, tailY, 'smoke'));
+            }
+        }
+
+        function finishMission(isSuccess, title, desc) {
+            state.finished = true;
+            state.running = false;
+            state.isSuccess = isSuccess; 
+            lockBox.style.display = 'none';
+            targetIndicator.style.display = 'none'; 
+            showResult(title, desc, isSuccess);
+            
+            updateStatus(title + ": " + desc, isSuccess ? "#0f0" : "#f00");
+        }
+
+        function updateCamera(force = false) {
+            let focusX, focusY, targetScale;
+
+            if (state.finished && state.isSuccess) {
+                // 任务成功：全局视角展示轨迹
+                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                const allPoints = [...state.missile.path, ...state.target.path, state.missile, state.target];
+                if (state.method === 'three_point') allPoints.push(state.launcher);
+
+                allPoints.forEach(p => {
+                    if (p.x < minX) minX = p.x;
+                    if (p.x > maxX) maxX = p.x;
+                    if (p.y < minY) minY = p.y;
+                    if (p.y > maxY) maxY = p.y;
+                });
+
+                const margin = 200;
+                const width = Math.max(maxX - minX, 100) + margin * 2;
+                const height = Math.max(maxY - minY, 100) + margin * 2;
+
+                focusX = (minX + maxX) / 2;
+                focusY = (minY + maxY) / 2;
+                
+                const scaleX = canvas.width / width;
+                const scaleY = canvas.height / height;
+                targetScale = Math.min(scaleX, scaleY);
+                targetScale = Math.max(targetScale, 0.1);
+
+            } else {
+                if (state.cameraMode === 'missile') {
+                    // --- 智能相机逻辑优化 ---
+                    const dist = state.distance;
+                    
+                    // 1. 动态可视距离 (视距随目标距离增加而增加，但有上下限)
+                    // 最小看到前方600m，最大2500m (防止目标太远导致物体太小)
+                    const desiredVisibleDist = Math.min(Math.max(dist * 1.2, 600), 2500);
+                    
+                    // 2. 计算缩放
+                    const minScreenDim = Math.min(canvas.width, canvas.height);
+                    targetScale = minScreenDim / desiredVisibleDist;
+                    targetScale = Math.min(Math.max(targetScale, 0.2), 2.0); 
+
+                    // 3. 智能焦点偏移 (Smart Offset)
+                    // 计算导弹到目标的角度
+                    const angle = Math.atan2(state.target.y - state.missile.y, state.target.x - state.missile.x);
+                    
+                    // 偏移距离：屏幕尺寸的 1/6
+                    const offsetPixels = Math.min(canvas.width, canvas.height) / 6;
+                    const offsetPhys = offsetPixels / Math.max(view.scale, 0.1); // 使用当前scale平滑计算
+                    
+                    // 只有当距离不太远时才偏移，否则目标在屏幕外，偏移会导致导弹偏离中心太多而看不到前方
+                    let bias = 0.3; // 默认将焦点设在导弹前方30%处
+                    if (dist > 3500) bias = 0; // 目标过远，回归中心构图，依靠指示器
+                    
+                    // 焦点位置 = 导弹位置 + 偏移向量
+                    focusX = state.missile.x + Math.cos(angle) * (desiredVisibleDist * bias);
+                    focusY = state.missile.y + Math.sin(angle) * (desiredVisibleDist * bias);
+
+                    checkTargetOffscreen();
+
+                } else {
+                    if (state.method === 'three_point') {
+                        const minX = Math.min(state.launcher.x, state.missile.x, state.target.x);
+                        const maxX = Math.max(state.launcher.x, state.missile.x, state.target.x);
+                        const minY = Math.min(state.launcher.y, state.missile.y, state.target.y);
+                        const maxY = Math.max(state.launcher.y, state.missile.y, state.target.y);
+                        focusX = (minX + maxX) / 2;
+                        focusY = (minY + maxY) / 2;
+                        
+                        const width = Math.max(maxX - minX, 500);
+                        const height = Math.max(maxY - minY, 500);
+                        const scaleX = canvas.width / (width * 1.5);
+                        const scaleY = canvas.height / (height * 1.5);
+                        targetScale = Math.min(scaleX, scaleY, 0.8);
+                    } else {
+                        focusX = (state.missile.x + state.target.x) / 2;
+                        focusY = (state.missile.y + state.target.y) / 2;
+                        const dist = Math.max(state.distance, 400);
+                        targetScale = Math.min(canvas.width, canvas.height) / (dist * 2.0);
+                    }
+                    targetIndicator.style.display = 'none'; 
+                }
+            }
+
+            // [修改点1]：增加 force 逻辑，允许瞬间复位
+            const k = force ? 1.0 : 0.1;
+            view.scale += (targetScale - view.scale) * k;
+            const targetOffsetX = (canvas.width / 2) - focusX * view.scale;
+            const targetOffsetY = (canvas.height / 2) - focusY * view.scale;
+            view.offsetX += (targetOffsetX - view.offsetX) * k;
+            view.offsetY += (targetOffsetY - view.offsetY) * k;
+        }
+
+        // 检查目标是否在屏幕外并更新指示箭头
+        function checkTargetOffscreen() {
+            if (!state.running) {
+                targetIndicator.style.display = 'none';
+                return;
+            }
+
+            const tPos = toScreen(state.target.x, state.target.y);
+            const padding = 30; // 边距
+
+            // 判断是否在屏幕外
+            const isOffscreen = tPos.x < 0 || tPos.x > canvas.width || tPos.y < 0 || tPos.y > canvas.height;
+
+            if (isOffscreen) {
+                targetIndicator.style.display = 'block';
+                
+                // 计算中心点到目标的向量
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height / 2;
+                const dx = tPos.x - centerX;
+                const dy = tPos.y - centerY;
+                const angle = Math.atan2(dy, dx);
+
+                let arrowX, arrowY;
+                const w = canvas.width / 2 - padding;
+                const h = canvas.height / 2 - padding;
+                const tan = Math.tan(angle);
+                const absTan = Math.abs(tan);
+                
+                if (absTan < h/w) {
+                    arrowX = centerX + (dx > 0 ? w : -w);
+                    arrowY = centerY + (dx > 0 ? w : -w) * tan;
+                } else {
+                    arrowY = centerY + (dy > 0 ? h : -h);
+                    arrowX = centerX + (dy > 0 ? h : -h) / tan;
+                }
+
+                targetIndicator.style.left = arrowX + 'px';
+                targetIndicator.style.top = arrowY + 'px';
+                const deg = angle * 180 / Math.PI + 90; 
+                targetIndicator.style.transform = `translate(-50%, -50%) rotate(${deg}deg)`;
+                
+                const text = document.getElementById('targetDistText');
+                text.innerText = (state.distance / 1000).toFixed(1) + 'km';
+                text.style.transform = `rotate(${-deg}deg)`;
+
+            } else {
+                targetIndicator.style.display = 'none';
+            }
+        }
+
+        class Particle {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.type = type; 
+                this.life = 1.0; 
+                if (type === 'smoke') {
+                    this.vx = (Math.random() - 0.5) * 15;
+                    this.vy = (Math.random() - 0.5) * 15;
+                    this.size = 4 + Math.random() * 4;
+                    this.decay = 0.01 + Math.random() * 0.02;
+                    this.color = `rgba(200, 200, 200,`;
+                } else if (type === 'fire') {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.random() * 150;
+                    this.vx = Math.cos(angle) * speed;
+                    this.vy = Math.sin(angle) * speed;
+                    this.size = 10 + Math.random() * 20;
+                    this.decay = 0.04;
+                    this.color = `rgba(255, ${Math.floor(Math.random()*200)}, 0,`;
+                }
+            }
+            update(dt) {
+                this.x += this.vx * dt;
+                this.y += this.vy * dt;
+                this.life -= this.decay;
+                if (this.type === 'smoke') this.size += 5 * dt;
+            }
+            draw(ctx) {
+                if (this.life <= 0) return;
+                const pos = toScreen(this.x, this.y);
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, this.size * view.scale, 0, Math.PI * 2);
+                ctx.fillStyle = this.color + this.life + ')';
+                ctx.fill();
+            }
+        }
+
+        // --- 绘图函数 ---
+
+        function draw() {
+            if (state.running) {
+                updatePhysics();
+            } else {
+                // [修改点2]：在待机状态下，也要更新相机。
+                // 这样当你拖拽浏览器改变大小时，画面会重新居中。
+                // 如果是刚点完Reset，因为已经在resetSimulation里强制更新了一次，这里会保持正确位置。
+                if (state.finished) updateParticles(state.dt * state.timeScale); 
+                updateCamera(); 
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawSky();
+            drawGrid();
+
+            if (state.maneuver === 'custom') {
+                drawCustomPathPreview();
+            }
+
+            drawTrails();
+            drawLineOfSight();
+            drawVelocityVectors();
+
+            if (state.method === 'three_point') {
+                drawLauncher();
+                drawBeam();
+            }
+
+            state.particles.forEach(p => p.draw(ctx));
+
+            if (!state.finished || state.distance > 5) {
+                drawJet(ctx, state.target.x, state.target.y, state.target.angle); 
+            }
+            if (!state.finished) {
+                drawMissile(ctx, state.missile.x, state.missile.y, state.missile.angle);
+            }
+
+            animationId = requestAnimationFrame(draw);
+        }
+
+        function drawCustomPathPreview() {
+            for(let i=0; i<state.customPoints.length; i++) {
+                const p = state.customPoints[i];
+                const s = toScreen(p.x, p.y);
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#ff0';
+                ctx.fill();
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                
+                ctx.fillStyle = '#000';
+                ctx.font = '10px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(i+1, s.x, s.y);
+            }
+
+            if (state.customLut.length > 1) {
+                ctx.beginPath();
+                const start = toScreen(state.customLut[0].x, state.customLut[0].y);
+                ctx.moveTo(start.x, start.y);
+                for(let i=1; i<state.customLut.length; i++) {
+                    const p = toScreen(state.customLut[i].x, state.customLut[i].y);
+                    ctx.lineTo(p.x, p.y);
+                }
+                ctx.strokeStyle = 'rgba(255, 255, 0, 0.5)';
+                ctx.setLineDash([5, 5]);
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+        }
+
+        function drawTrails() {
+            if (state.target.path.length > 1) {
+                ctx.beginPath();
+                const start = toScreen(state.target.path[0].x, state.target.path[0].y);
+                ctx.moveTo(start.x, start.y);
+                for (let i = 1; i < state.target.path.length; i++) {
+                    const p = toScreen(state.target.path[i].x, state.target.path[i].y);
+                    ctx.lineTo(p.x, p.y);
+                }
+                const curr = toScreen(state.target.x, state.target.y);
+                ctx.lineTo(curr.x, curr.y);
+                ctx.strokeStyle = "rgba(255, 165, 0, 0.4)"; 
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            if (state.missile.path.length > 1) {
+                ctx.beginPath();
+                const start = toScreen(state.missile.path[0].x, state.missile.path[0].y);
+                ctx.moveTo(start.x, start.y);
+                for (let i = 1; i < state.missile.path.length; i++) {
+                    const p = toScreen(state.missile.path[i].x, state.missile.path[i].y);
+                    ctx.lineTo(p.x, p.y);
+                }
+                const curr = toScreen(state.missile.x, state.missile.y);
+                ctx.lineTo(curr.x, curr.y);
+                ctx.strokeStyle = "rgba(0, 255, 255, 0.5)"; 
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+        }
+
+        function drawLineOfSight() {
+            if (!state.running && !state.finished) return;
+
+            const mPos = toScreen(state.missile.x, state.missile.y);
+            const tPos = toScreen(state.target.x, state.target.y);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(mPos.x, mPos.y);
+            ctx.lineTo(tPos.x, tPos.y);
+            ctx.strokeStyle = "rgba(255, 0, 0, 0.5)"; 
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([10, 5]); 
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawVelocityVectors() {
+            if (!state.running && !state.finished) return; 
+
+            const vectorLength = 60; 
+            const mPos = toScreen(state.missile.x, state.missile.y);
+            ctx.save();
+            ctx.translate(mPos.x, mPos.y);
+            ctx.rotate(-state.missile.angle); 
+            ctx.beginPath();
+            ctx.moveTo(0, 0); ctx.lineTo(vectorLength, 0); ctx.lineTo(vectorLength - 5, -3); ctx.moveTo(vectorLength, 0); ctx.lineTo(vectorLength - 5, 3);
+            ctx.strokeStyle = "#00ffff"; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = "#00ffff"; ctx.font = "bold 12px Arial"; ctx.fillText("Vm", vectorLength + 5, 4);
+            ctx.restore();
+
+            const tPos = toScreen(state.target.x, state.target.y);
+            ctx.save();
+            ctx.translate(tPos.x, tPos.y);
+            ctx.rotate(-state.target.angle);
+            ctx.beginPath();
+            ctx.moveTo(0, 0); ctx.lineTo(vectorLength, 0); ctx.lineTo(vectorLength - 5, -3); ctx.moveTo(vectorLength, 0); ctx.lineTo(vectorLength - 5, 3);
+            ctx.strokeStyle = "#ffa500"; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = "#ffa500"; ctx.font = "bold 12px Arial"; ctx.fillText("Vt", vectorLength + 5, 4);
+            ctx.restore();
+        }
+
+        function drawSky() {
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, "#0b3d66"); 
+            grad.addColorStop(1, "#4a89ac"); 
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+            for(let i=0; i<6; i++) {
+                const x = ((i * 400) + view.cloudOffset) % (canvas.width + 800) - 400;
+                const y = (i * 120) + 50;
+                ctx.beginPath();
+                ctx.ellipse(x, y, 100 + i*20, 30, 0, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+
+        function drawGrid() {
+            const groundY = toScreen(0, 0).y;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            ctx.lineTo(canvas.width, groundY);
+            ctx.strokeStyle = "rgba(0, 255, 0, 0.4)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = "rgba(0, 255, 0, 0.5)";
+            ctx.fillText("GROUND (0m)", 10, groundY - 5);
+        }
+
+        function drawLauncher() {
+            const pos = toScreen(state.launcher.x, state.launcher.y);
+            ctx.fillStyle = "#888";
+            ctx.fillRect(pos.x - 10, pos.y - 10, 20, 10);
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y-10, 8, Math.PI, 0);
+            ctx.fill();
+            ctx.fillStyle = "#0f0";
+            ctx.fillText("发射站", pos.x - 15, pos.y + 20);
+        }
+
+        function drawBeam() {
+            const lPos = toScreen(state.launcher.x, state.launcher.y);
+            const tPos = toScreen(state.target.x, state.target.y);
+            ctx.beginPath();
+            ctx.moveTo(lPos.x, lPos.y - 10);
+            ctx.lineTo(tPos.x, tPos.y);
+            ctx.strokeStyle = "rgba(255, 0, 0, 0.3)";
+            ctx.setLineDash([10, 10]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function drawJet(ctx, x, y, angle) {
+            ctx.save();
+            const pos = toScreen(x, y);
+            ctx.translate(pos.x, pos.y);
+            ctx.rotate(-angle); 
+            const s = view.scale;
+            ctx.scale(s, s); 
+
+            ctx.fillStyle = "#444";
+            ctx.beginPath();
+            ctx.moveTo(20,0); ctx.lineTo(-10,15); ctx.lineTo(-10,4); ctx.lineTo(-25,4); 
+            ctx.lineTo(-30,12); ctx.lineTo(-32,12); ctx.lineTo(-32,-12); ctx.lineTo(-30,-12);
+            ctx.lineTo(-25,-4); ctx.lineTo(-10,-4); ctx.lineTo(-10,-15);
+            ctx.fill();
+            ctx.fillStyle = "#87ceeb";
+            ctx.beginPath(); ctx.ellipse(5, 0, 6, 3, 0, 0, Math.PI*2); ctx.fill();
+            
+            ctx.restore();
+            if (state.running && !state.finished) {
+                lockBox.style.display = 'block';
+                lockBox.style.left = (pos.x - 20) + 'px';
+                lockBox.style.top = (pos.y - 20) + 'px';
+            }
+        }
+
+        function drawMissile(ctx, x, y, angle) {
+            ctx.save();
+            const pos = toScreen(x, y);
+            ctx.translate(pos.x, pos.y);
+            ctx.rotate(-angle);
+            const s = view.scale;
+            ctx.scale(s, s);
+
+            ctx.fillStyle = "#eee";
+            ctx.beginPath();
+            ctx.moveTo(15, 0); ctx.lineTo(10, 2); ctx.lineTo(-15, 2); ctx.lineTo(-15, -2); ctx.lineTo(10, -2);
+            ctx.fill();
+            ctx.fillStyle = "#222";
+            ctx.beginPath();
+            ctx.moveTo(0,2); ctx.lineTo(-4,6); ctx.lineTo(-8,2);
+            ctx.moveTo(0,-2); ctx.lineTo(-4,-6); ctx.lineTo(-8,-2);
+            ctx.moveTo(-12,2); ctx.lineTo(-15,6); ctx.lineTo(-15,2);
+            ctx.moveTo(-12,-2); ctx.lineTo(-15,-6); ctx.lineTo(-15,-2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function updateStatus(overrideText, color) {
+            if (overrideText) {
+                statusText.innerHTML = `<span style="color:${color}; font-weight:bold; font-size:16px;">${overrideText}</span>`;
+                return;
+            }
+
+            const mach = (state.missile.v / 340).toFixed(1); 
+            const dist = state.distance.toFixed(0);
+            const methodText = guidanceDescriptions[state.method].split('】')[0].replace('【','');
+            
+            let gColor = "#0f0";
+            if (state.currentG > state.maxG * 0.95) gColor = "#f00";
+            else if (state.currentG > state.maxG * 0.8) gColor = "#ff0";
+
+            let fuelText = state.unlimitedFuel ? "∞" : Math.max(0, (1 - state.time / state.maxTime) * 100).toFixed(0) + "%";
+
+            statusText.innerHTML = `
+                雷达: <span style="color:#0f0">锁定</span><br>
+                制导: ${methodText}<br>
+                目标距离: ${dist} m<br>
+                导弹速度: ${state.missile.v.toFixed(0)} m/s (M${mach})<br>
+                当前过载: <span style="color:${gColor}">${state.currentG.toFixed(1)}G</span><br>
+                剩余燃料: ${fuelText}<br>
+                耗时: ${state.time.toFixed(1)} s
+            `;
+        }
+
+        function triggerExplosion(x, y) {
+            for(let i=0; i<60; i++) {
+                state.particles.push(new Particle(x, y, 'fire'));
+            }
+        }
+
+        function showResult(title, desc, isSuccess) {
+            missionResult.className = 'mission-result active ' + (isSuccess ? 'result-success' : 'result-fail');
+            resultTitle.innerText = title;
+            resultDesc.innerText = desc;
+            analysisBox.style.display = 'none'; // 重置时隐藏
+            btnAnalyze.innerText = "✨ 生成战术复盘";
+            btnAnalyze.disabled = false;
+        }
+
+        function startSimulation() {
+            if (state.running) return;
+            if (state.finished) resetSimulation();
+            
+            if (state.maneuver === 'custom' && state.customPoints.length < 2) {
+                alert("请先点击屏幕设定至少2个路径点");
+                return;
+            }
+
+            state.running = true;
+            document.getElementById('btnStart').disabled = true;
+            document.getElementById('btnStart').innerText = "制导中";
+            guidanceSelect.disabled = true;
+            document.getElementById('targetManeuver').disabled = true;
+            document.getElementById('navConstant').disabled = true;
+            document.getElementById('maxG').disabled = true;
+            document.getElementById('vMissile').disabled = true;
+            document.getElementById('vTarget').disabled = true;
+            
+            state.missile.v = parseFloat(document.getElementById('vMissile').value);
+            state.target.v = parseFloat(document.getElementById('vTarget').value);
+        }
+
+        function resetSimulation() {
+            state.running = false;
+            state.finished = false;
+            state.isSuccess = false;
+            state.time = 0;
+            state.particles = [];
+            state.method = guidanceSelect.value;
+            state.maneuver = document.getElementById('targetManeuver').value;
+            state.N = parseFloat(document.getElementById('navConstant').value);
+            state.maxG = parseFloat(document.getElementById('maxG').value);
+            state.currentG = 0;
+            state.maxObservedG = 0; // 重置观测值
+            state.timeScale = parseFloat(document.getElementById('timeScale').value);
+            state.unlimitedFuel = document.getElementById('unlimitedFuel').checked; 
+            
+            // 清除之前的 AI 分析结果
+            advisorBox.style.display = 'none'; 
+            advisorBox.innerText = '';
+            
+            if (state.maneuver === 'custom') {
+                state.isEditingPath = state.customPoints.length < 5;
+                state.target.distTraveled = 0; 
+                
+                if (state.customPoints.length > 0) {
+                    const start = state.customPoints[0];
+                    state.target.x = start.x;
+                    state.target.y = start.y;
+                    if (state.customLut.length > 1) {
+                        const p0 = state.customLut[0];
+                        const p1 = state.customLut[1];
+                        state.target.angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+                    }
+                }
+            } else {
+                state.isEditingPath = false;
+                const initX = parseFloat(document.getElementById('initX').value);
+                const initY = parseFloat(document.getElementById('initY').value);
+                const initHeading = parseFloat(document.getElementById('targetHeading').value); // New
+
+                let targetAngle = initHeading * Math.PI / 180; // New
+
+                state.target = { 
+                    x: initX, 
+                    y: initY, 
+                    v: parseFloat(document.getElementById('vTarget').value), 
+                    angle: targetAngle, 
+                    path: [],
+                    distTraveled: 0
+                };
+            }
+            
+            state.missile = { 
+                x: 0, 
+                y: 0, 
+                v: parseFloat(document.getElementById('vMissile').value), 
+                angle: 0, 
+                path: [] 
+            };
+            state.launcher = { x: 0, y: 0 };
+
+            const initLos = Math.atan2(state.target.y - state.missile.y, state.target.x - state.missile.x);
+            
+            if (state.method === 'pure_pursuit' || state.method === 'three_point' || state.method === 'proportional') {
+                state.missile.angle = initLos;
+            } else if (state.method === 'parallel') {
+                 const vt_perp = state.target.v * Math.sin(state.target.angle - initLos);
+                 const sin_lead = vt_perp / state.missile.v;
+                 if(Math.abs(sin_lead) <= 1) state.missile.angle = initLos + Math.asin(sin_lead);
+                 else state.missile.angle = initLos;
+            } else if (state.method === 'lead_angle') {
+                state.missile.angle = initLos; 
+            }
+
+            state.missile.path.push({x: state.missile.x, y: state.missile.y});
+            state.target.path.push({x: state.target.x, y: state.target.y});
+
+            state.distance = Math.hypot(state.target.x, state.target.y);
+
+            // [修改点3]：强制瞬间复位相机
+            updateCamera(true); 
+
+            document.getElementById('btnStart').disabled = state.maneuver === 'custom' && state.customPoints.length < 5;
+            document.getElementById('btnStart').innerText = state.maneuver === 'custom' && state.customPoints.length < 5 ? "需设路径" : "发射";
+            
+            guidanceSelect.disabled = false;
+            document.getElementById('targetManeuver').disabled = false;
+            document.getElementById('navConstant').disabled = false;
+            document.getElementById('maxG').disabled = false;
+            document.getElementById('vMissile').disabled = false;
+            document.getElementById('vTarget').disabled = false;
+
+            lockBox.style.display = 'none';
+            missionResult.className = 'mission-result';
+            
+            updateControlVisibility(); 
+            updateGuidanceDesc();
+            updateStatus(null);
+            updateEditingStatus(); 
+            updateTimeScaleLabel();
+        }
+
+        // 初始化时，直接调用 updateControlVisibility 和 resetSimulation
+        updateControlVisibility(); 
+        updateGuidanceDesc();
+        updateAIInput();
+        resetSimulation();
+        draw();
+        // 确保一开始就调整好尺寸
+        resizeCanvas();
+
+    </script>
+</body>
+</html>
